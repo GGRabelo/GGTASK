@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Tarefas</title>
+<meta name="claude:search" content="Lista de tarefas (to-do list) de tela única para celular, em HTML puro. Adicione, renomeie, reorganize arrastando, conclua e apague tarefas, com etiquetas coloridas: hoje, esta semana e aguardando. Visual suave com animações e tema escuro automático. Dados salvos no aparelho.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{
+  --bg:#eef1f9; --glow:#d9e1ff; --surface:#ffffff; --text:#16203a; --muted:#7b86a3; --line:#dde2f0;
+  --accent:#4457d6; --accent-text:#ffffff; --danger:#e5484d; --shadow:rgba(30,40,90,.10);
+  --hoje:#e5484d; --semana:#f08a24; --aguardando:#2fa664;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1322; --glow:#1b2650; --surface:#182036; --text:#e9edfb; --muted:#8c97b8; --line:#273151;
+    --accent:#8da2ff; --accent-text:#0e1322; --danger:#ff6b70; --shadow:rgba(0,0,0,.35);
+    --hoje:#ff6b70; --semana:#ffa04d; --aguardando:#4fd18b;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1322; --glow:#1b2650; --surface:#182036; --text:#e9edfb; --muted:#8c97b8; --line:#273151;
+  --accent:#8da2ff; --accent-text:#0e1322; --danger:#ff6b70; --shadow:rgba(0,0,0,.35);
+  --hoje:#ff6b70; --semana:#ffa04d; --aguardando:#4fd18b;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;height:100%;color:var(--text);font-size:17px;
+  font-family:"Avenir Next","Nunito","Segoe UI",system-ui,sans-serif;
+  background:radial-gradient(520px 320px at 105% -5%,var(--glow),transparent 70%),
+             radial-gradient(480px 300px at -10% 105%,var(--glow),transparent 70%),var(--bg)}
+button{font-family:inherit}
+.app{max-width:560px;margin:0 auto;height:100%;display:flex;flex-direction:column;padding:22px 16px 12px}
+
+header{margin-bottom:14px}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+h1{margin:0;font-size:36px;font-weight:800;letter-spacing:-1.2px;line-height:1}
+#date{margin:6px 0 0;color:var(--muted);font-size:14px;font-weight:600;text-transform:capitalize}
+#count{flex:none;background:var(--surface);color:var(--text);font-size:14px;font-weight:700;
+  padding:7px 13px;border-radius:999px;box-shadow:0 2px 10px var(--shadow);transition:transform .25s}
+#count.bump{animation:bump .35s ease}
+#count:empty{display:none}
+.bar{height:6px;border-radius:99px;background:var(--line);margin-top:16px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--aguardando));
+  transition:width .5s cubic-bezier(.3,.9,.3,1)}
+
+ul{list-style:none;margin:0;padding:6px 2px 4px;flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+li{--c:var(--line);display:flex;align-items:center;gap:10px;background:var(--surface);
+  border:2px solid var(--c);border-radius:18px;padding:13px 10px 13px 8px;margin-bottom:10px;
+  box-shadow:0 5px 16px var(--shadow);
+  transition:opacity .28s,height .3s ease,margin .3s ease,padding .3s ease,border-width .3s ease,box-shadow .2s,background .3s}
+li.t-hoje{--c:var(--hoje)} li.t-semana{--c:var(--semana)} li.t-aguardando{--c:var(--aguardando)}
+li.enter{animation:enter .42s cubic-bezier(.2,.9,.3,1.25) backwards}
+li.done{opacity:.6}
+li.leaving{height:0!important;opacity:0;margin-bottom:0;padding-top:0;padding-bottom:0;border-width:0;overflow:hidden}
+li.drag{position:relative;z-index:5;transform:scale(1.025);opacity:1;box-shadow:0 16px 34px rgba(0,0,0,.28)}
+
+.handle{flex:none;width:22px;height:36px;display:flex;align-items:center;justify-content:center;
+  color:var(--muted);opacity:.7;font-size:20px;letter-spacing:-3px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.check{flex:none;width:30px;height:30px;border-radius:50%;border:2.5px solid var(--accent);background:transparent;
+  padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:background .25s,border-color .25s}
+.check svg{width:16px;height:16px;fill:none;stroke:var(--accent-text);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.check path{stroke-dasharray:22;stroke-dashoffset:22;transition:stroke-dashoffset .3s ease .05s}
+li.done .check{background:var(--accent)}
+li.done .check path{stroke-dashoffset:0}
+.check.pop{animation:pop .38s ease}
+.txt{flex:1;min-width:0;word-break:break-word;line-height:1.3;font-weight:600;cursor:text;
+  text-decoration:line-through;text-decoration-color:transparent;text-decoration-thickness:2px;
+  transition:color .3s,text-decoration-color .3s}
+li.done .txt{color:var(--muted);text-decoration-color:var(--muted)}
+.edit{flex:1;min-width:0;font:inherit;font-weight:600;color:var(--text);background:var(--bg);
+  border:2px solid var(--accent);border-radius:10px;padding:6px 10px;outline:none}
+.badge{flex:none;display:flex;align-items:center;gap:6px;font:inherit;font-size:13px;font-weight:800;
+  border-radius:999px;padding:5px 11px;cursor:pointer;border:0;color:var(--muted);background:var(--bg);
+  transition:transform .15s,background .25s,color .25s}
+.badge::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.badge:active{transform:scale(.92)}
+li.t-hoje .badge,li.t-semana .badge,li.t-aguardando .badge{color:var(--c);
+  background:color-mix(in srgb,var(--c) 14%,transparent)}
+.del{flex:none;border:0;background:transparent;color:var(--muted);font-size:26px;line-height:1;
+  width:34px;height:34px;border-radius:50%;cursor:pointer;padding:0;transition:background .2s,color .2s,transform .15s}
+.del:active{color:var(--danger);transform:scale(.85);background:color-mix(in srgb,var(--danger) 14%,transparent)}
+
+.empty{text-align:center;color:var(--muted);margin-top:56px;line-height:1.5;font-weight:600;animation:fade .5s}
+.empty b{display:block;font-size:46px;animation:float 3s ease-in-out infinite;margin-bottom:6px}
+
+.tags{display:flex;gap:8px;padding-top:10px}
+.chip{--c:var(--accent);flex:1;display:flex;align-items:center;justify-content:center;gap:6px;font:inherit;
+  font-size:14px;font-weight:800;color:var(--c);background:var(--surface);border:2px solid var(--c);
+  border-radius:999px;padding:9px 4px;cursor:pointer;white-space:nowrap;
+  transition:background .2s,color .2s,transform .15s,box-shadow .2s}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;transition:transform .2s}
+.chip.t-hoje{--c:var(--hoje)} .chip.t-semana{--c:var(--semana)} .chip.t-aguardando{--c:var(--aguardando)}
+.chip:active{transform:scale(.94)}
+.chip.on{background:var(--c);color:var(--surface);box-shadow:0 5px 14px color-mix(in srgb,var(--c) 40%,transparent);animation:pop .3s ease}
+.chip.on::before{transform:scale(1.25)}
+
+.add{display:flex;gap:10px;padding-top:10px}
+.add input{flex:1;min-width:0;font:inherit;font-weight:600;color:var(--text);background:var(--surface);
+  border:2px solid transparent;border-radius:16px;padding:15px 17px;outline:none;box-shadow:0 4px 14px var(--shadow);
+  transition:border-color .2s,box-shadow .2s}
+.add input:focus{border-color:var(--accent)}
+.add input::placeholder{color:var(--muted);font-weight:500}
+.add button{flex:none;font:inherit;font-weight:800;background:var(--accent);color:var(--accent-text);
+  border:0;border-radius:16px;padding:0 22px;cursor:pointer;box-shadow:0 6px 16px color-mix(in srgb,var(--accent) 35%,transparent);
+  transition:transform .15s}
+.add button:active{transform:scale(.94)}
+.clear{background:none;border:0;color:var(--muted);font:inherit;font-size:14px;font-weight:700;margin:6px auto 0;
+  padding:6px 12px;cursor:pointer;display:none}
+.clear.show{display:block;animation:fade .3s}
+
+@keyframes enter{from{opacity:0;transform:translateY(16px) scale(.96)}}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.22)}100%{transform:scale(1)}}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.15)}100%{transform:scale(1)}}
+@keyframes fade{from{opacity:0}}
+@keyframes float{50%{transform:translateY(-7px)}}
+@media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important;animation-iteration-count:1!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="top">
+      <div><h1>Tarefas</h1><p id="date"></p></div>
+      <span id="count"></span>
+    </div>
+    <div class="bar"><i id="prog"></i></div>
+  </header>
+  <ul id="list"></ul>
+  <button class="clear" id="clear">Apagar tarefas concluídas</button>
+  <div class="tags" id="tags"></div>
+  <div class="add">
+    <input id="inp" type="text" placeholder="Nova tarefa…" enterkeyhint="done" autocomplete="off" maxlength="200">
+    <button id="btn">Adicionar</button>
+  </div>
+</div>
+<script>
+var KEY="tarefas-v2", tasks=[], selected="", editing=null, lastPend=null;
+var TAGS=[{id:"hoje",nome:"Hoje"},{id:"semana",nome:"Esta semana"},{id:"aguardando",nome:"Aguardando"}];
+function nomeTag(id){ for(var i=0;i<TAGS.length;i++) if(TAGS[i].id===id) return TAGS[i].nome; return ""; }
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+try{ tasks=JSON.parse(localStorage.getItem(KEY)||"[]"); if(!Array.isArray(tasks)) tasks=[]; }catch(e){ tasks=[]; }
+tasks.forEach(function(t){ if(!t.id) t.id=uid(); });
+function save(){ try{ localStorage.setItem(KEY,JSON.stringify(tasks)); }catch(e){} }
+var list=document.getElementById("list"), inp=document.getElementById("inp"),
+    count=document.getElementById("count"), clearBtn=document.getElementById("clear"),
+    tagsBox=document.getElementById("tags"), prog=document.getElementById("prog");
+document.getElementById("date").textContent=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"});
+
+function updateMeta(){
+  var pend=tasks.filter(function(t){return !t.done}).length, done=tasks.length-pend;
+  count.textContent=tasks.length?(pend===0?"Tudo feito 🎉":(pend===1?"1 pendente":pend+" pendentes")):"";
+  if(lastPend!==null && lastPend!==pend){ count.classList.remove("bump"); void count.offsetWidth; count.classList.add("bump"); }
+  lastPend=pend;
+  prog.style.width=(tasks.length?Math.round(done/tasks.length*100):0)+"%";
+  clearBtn.className="clear"+(done?" show":"");
+}
+function renderTags(){
+  tagsBox.innerHTML="";
+  TAGS.forEach(function(t){
+    var b=document.createElement("button");
+    b.className="chip t-"+t.id+(selected===t.id?" on":"");
+    b.textContent=t.nome;
+    b.onclick=function(){ selected=(selected===t.id)?"":t.id; renderTags(); };
+    tagsBox.appendChild(b);
+  });
+}
+function nextTag(cur){ var ids=["hoje","semana","aguardando",""]; return ids[(ids.indexOf(cur||"")+1)%ids.length]; }
+function setBadge(li,bd,t){
+  li.className=li.className.replace(/\bt-\w+/g,"").trim()+(t.tag?" t-"+t.tag:"");
+  bd.textContent=t.tag?nomeTag(t.tag):"Etiqueta";
+}
+function finishEdit(t,val){ val=val.trim(); if(val) t.text=val; editing=null; save(); render(); }
+
+function attachDrag(h,li){
+  var startY=0;
+  h.addEventListener("pointerdown",function(e){
+    e.preventDefault(); try{ h.setPointerCapture(e.pointerId); }catch(x){}
+    startY=e.clientY; li.classList.add("drag"); li._drag=true;
+  });
+  h.addEventListener("pointermove",function(e){
+    if(!li._drag) return;
+    var lr=list.getBoundingClientRect();
+    if(e.clientY<lr.top+40) list.scrollTop-=10; else if(e.clientY>lr.bottom-40) list.scrollTop+=10;
+    li.style.transform="translateY("+(e.clientY-startY)+"px) scale(1.025)";
+    var r=li.getBoundingClientRect(), mid=r.top+r.height/2, oldTop=r.top;
+    var prev=li.previousElementSibling, next=li.nextElementSibling, sib=null, sibTop=0;
+    if(prev && prev._task){ var pr=prev.getBoundingClientRect(); if(mid<pr.top+pr.height/2){ sib=prev; sibTop=pr.top; list.insertBefore(li,prev); } }
+    if(!sib && next && next._task){ var nr=next.getBoundingClientRect(); if(mid>nr.top+nr.height/2){ sib=next; sibTop=nr.top; list.insertBefore(li,next.nextSibling); } }
+    if(sib){
+      li.style.transform="none";
+      var tr=oldTop-li.getBoundingClientRect().top;
+      li.style.transform="translateY("+tr+"px) scale(1.025)"; startY=e.clientY-tr;
+      var dy=sibTop-sib.getBoundingClientRect().top;
+      sib.style.transition="none"; sib.style.transform="translateY("+dy+"px)"; void sib.offsetHeight;
+      sib.style.transition="transform .22s ease"; sib.style.transform="";
+      setTimeout(function(){ sib.style.transition=""; },240);
+    }
+  });
+  function end(){
+    if(!li._drag) return; li._drag=false;
+    var order=[]; for(var i=0;i<list.children.length;i++){ if(list.children[i]._task) order.push(list.children[i]._task); }
+    if(order.length===tasks.length) tasks=order;
+    save(); render();
+  }
+  h.addEventListener("pointerup",end);
+  h.addEventListener("pointercancel",end);
+}
+function remove(li,t,cb){
+  li.style.height=li.offsetHeight+"px"; void li.offsetHeight; li.classList.add("leaving");
+  setTimeout(function(){ cb(); },300);
+}
+
+function render(newId){
+  list.innerHTML="";
+  if(!tasks.length){
+    var e=document.createElement("div"); e.className="empty";
+    e.innerHTML="<b>✨</b>Tudo limpo por aqui.<br>Escreva sua primeira tarefa abaixo."; list.appendChild(e);
+  }
+  tasks.forEach(function(t){
+    var li=document.createElement("li");
+    li.className=(t.done?"done ":"")+(t.tag?"t-"+t.tag+" ":"")+(t.id===newId?"enter":"");
+    li.className=li.className.trim(); li._task=t;
+    var h=document.createElement("div"); h.className="handle"; h.textContent="⋮⋮"; h.setAttribute("aria-label","Arrastar para reorganizar");
+    attachDrag(h,li); li.appendChild(h);
+    var c=document.createElement("button"); c.className="check"; c.setAttribute("aria-label","Marcar como feita");
+    c.innerHTML='<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    c.onclick=function(){
+      t.done=!t.done; li.classList.toggle("done",t.done);
+      c.classList.remove("pop"); void c.offsetWidth; c.classList.add("pop");
+      save(); updateMeta();
+    };
+    li.appendChild(c);
+    if(editing===t){
+      var ed=document.createElement("input"); ed.className="edit"; ed.value=t.text; ed.maxLength=200;
+      ed.addEventListener("keydown",function(ev){
+        if(ev.key==="Enter"){ ev.preventDefault(); ed.blur(); }
+        if(ev.key==="Escape"){ ed.value=t.text; ed.blur(); }
+      });
+      ed.addEventListener("blur",function(){ if(editing===t) finishEdit(t,ed.value); });
+      li.appendChild(ed);
+      setTimeout(function(){ ed.focus(); ed.setSelectionRange(ed.value.length,ed.value.length); },0);
+    } else {
+      var s=document.createElement("span"); s.className="txt"; s.textContent=t.text;
+      s.onclick=function(){ editing=t; render(); };
+      li.appendChild(s);
+    }
+    var bd=document.createElement("button"); bd.className="badge"; bd.setAttribute("aria-label","Trocar etiqueta");
+    bd.textContent=t.tag?nomeTag(t.tag):"Etiqueta";
+    bd.onclick=function(){ t.tag=nextTag(t.tag); setBadge(li,bd,t); save(); };
+    var d=document.createElement("button"); d.className="del"; d.setAttribute("aria-label","Apagar"); d.textContent="×";
+    d.onclick=function(){ remove(li,t,function(){ tasks=tasks.filter(function(x){return x!==t}); save(); render(); }); };
+    li.appendChild(bd); li.appendChild(d); list.appendChild(li);
+    if(t.id===newId) li.addEventListener("animationend",function(){ li.classList.remove("enter"); });
+  });
+  updateMeta();
+}
+function add(){
+  var v=inp.value.trim(); if(!v) return;
+  var t={id:uid(),text:v,done:false,tag:selected};
+  tasks.unshift(t); inp.value=""; save(); render(t.id); list.scrollTop=0; inp.focus();
+}
+document.getElementById("btn").onclick=add;
+inp.addEventListener("keydown",function(e){ if(e.key==="Enter") add(); });
+clearBtn.onclick=function(){
+  var items=[].slice.call(list.children).filter(function(li){return li._task&&li._task.done});
+  items.forEach(function(li){ li.style.height=li.offsetHeight+"px"; });
+  void list.offsetHeight; items.forEach(function(li){ li.classList.add("leaving"); });
+  setTimeout(function(){ tasks=tasks.filter(function(t){return !t.done}); save(); render(); },300);
+};
+renderTags(); render();
+</script>
+</body>
+</html>
