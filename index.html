@@ -125,7 +125,7 @@ document.addEventListener('pointerup',drop);document.addEventListener('pointerca
 function start(list){boards=list.length?list.sort((a,b)=>a.o-b.o).slice(0,3):[make('Meu quadro')];render()}
 function local(){const K='raia';let s=[];try{s=JSON.parse(localStorage.getItem(K))||[]}catch{}
 const put=()=>{try{localStorage.setItem(K,JSON.stringify(boards))}catch{warn('Este navegador não está salvando os dados.')}};
-store={set:async put,del:async put};start(s)}
+store={set:async()=>put(),del:async()=>put()};start(s)}
 (async()=>{const c=window.claude,db=await c?.use('db'),user=await c?.use('user'),id=await user?.id();
 if(!db||!id)return local();
 const col=db.collection('data/users/'+id);let loaded=false;
